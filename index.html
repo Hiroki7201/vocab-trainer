@@ -377,6 +377,11 @@
   .sh-box.act{border-color:var(--muted); opacity:1;}
   .sh-box.on::after{content:"✓";}
   .sh-box.on.act{background:var(--ok); border-color:var(--ok); color:#fff;}
+  .sh-box:not(.on)::after{content:attr(data-n); font-size:10.5px; font-weight:600; color:var(--faint);}
+  .sh-next{border:1px dashed var(--line); background:var(--surface); color:var(--muted); border-radius:10px; padding:5px 11px; font-size:12.5px; cursor:pointer; font-family:var(--sans); line-height:1.25; text-align:center;}
+  .sh-next b{display:block; font-size:12px;}
+  .sh-next.ready{border:1px solid var(--ok); background:var(--ok); color:#fff;}
+  .sh-tab em{font-style:normal; font-size:11px; color:var(--accent); margin-left:4px;}
   .sh-row.cur .sh-box.act{outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent);}
   .sh-row.cur .sh-box.act.on{border-color:var(--ok);}
   .sh-no{font-weight:700; font-size:13px; color:var(--muted); text-align:center;}
@@ -909,6 +914,7 @@
       <button class="xbtn" id="shClose" title="閉じる (Esc)">×</button>
       <div class="sh-head"><button class="sh-title" id="shTitle" title="デッキを切り替え (D)"></button><div class="sh-sub" id="shSub"></div><div class="sh-menu" id="shMenu" style="display:none;"></div></div>
       <div class="sh-rounds" id="shRounds"></div>
+      <button class="sh-next" id="shNextSet" title="この場面の✓を外して次の3周へ (N)"></button>
       <button class="btn ghost sm" id="shCover" title="訳と絵の隠す・見せるを切り替え (S)"></button>
     </div>
     <div class="sh-fields" id="shFields" style="display:none;"></div>
@@ -919,7 +925,7 @@
         <div class="sc-imgbox sh-pic" id="shPic"><img id="shImg" alt="" /><div id="shPins"></div><div class="sh-veil">→ で絵を表示</div></div>
         <div class="sh-detail" id="shDetail"></div>
         <div class="sh-foot">
-          <div class="khint"><kbd>↑</kbd><kbd>↓</kbd> 移動 ／ <kbd>Space</kbd>・<kbd>Enter</kbd> チェック（付けると次の語へ、もう一度で外す） ／ <kbd>→</kbd> 訳と絵を見る ／ <kbd>←</kbd> 隠す ／ <kbd>P</kbd> 発音 ／ <kbd>U</kbd> 次の未チェックへ ／ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 周の切替 ／ <kbd>S</kbd> 下敷きなし ／ <kbd>D</kbd> デッキ切替 ／ <kbd>Esc</kbd> 閉じる</div>
+          <div class="khint"><kbd>↑</kbd><kbd>↓</kbd> 移動 ／ <kbd>Space</kbd>・<kbd>Enter</kbd> チェック（付けると次の語へ、もう一度で外す） ／ <kbd>→</kbd> 訳と絵を見る ／ <kbd>←</kbd> 隠す ／ <kbd>P</kbd> 発音 ／ <kbd>U</kbd> 次の未チェックへ ／ <kbd>N</kbd> この場面を次の周へ ／ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 周の切替 ／ <kbd>S</kbd> 下敷きなし ／ <kbd>D</kbd> デッキ切替 ／ <kbd>Esc</kbd> 閉じる</div>
           <button class="btn ghost sm danger" id="shReset">この周のチェックを全部外す</button>
         </div>
       </div>
@@ -1794,6 +1800,10 @@ function scClose(){ scStopStory(); stopSpeak(); const from=sc&&sc.from; sc=null;
    ========================================================================= */
 const SHEET_ROUNDS=3;
 let sh=null;
+/* 3列を使い切った場面は「次の周へ」で列を空け、4〜6周目、7〜9周目…と進める（場面ごとに数える）
+   保存：APP.settings.sheetSets[場面ID] = 済んだ組の数。外した✓は APP.settings.sheetHist に控える */
+function shSet(s){ return ((APP.settings.sheetSets||{})[s.id])|0; }
+function shRoundLabel(list,r){ const ks=list.map(shSet), lo=Math.min(...ks)*SHEET_ROUNDS+r+1, hi=Math.max(...ks)*SHEET_ROUNDS+r+1; return lo===hi?`${lo}周目`:`${lo}〜${hi}周目`; }
 function shMarks(s,w){ const m=(APP.sheet[s.id]||{})[w.en.toLowerCase()]; return Array.isArray(m)?m:[]; }
 function shCount(list,round){ let on=0,n=0; list.forEach(s=>s.words.forEach(w=>{ n++; if(shMarks(s,w)[round]) on++; })); return {on,n}; }
 function shIsLv(deck){ return /^Lv/.test(deck||""); }
@@ -1804,14 +1814,14 @@ function shDeckStat(deck){ const list=SCN.list.filter(x=>x.deck===deck), round=(
 function shHomeCards(){ const decks=shDecks(); if(!decks.length) return "";
   const lvHtml=decks.filter(shIsLv).map(deck=>{ const st=shDeckStat(deck), cover=st.list[0];
     return `<div class="scenecard" data-sheet="${escapeHTML(deck)}"><img src="${escapeHTML(cover.thumb||cover.image)}" alt="" loading="lazy" /><div class="dc-main"><div class="dc-name">☑ チェックシート：${escapeHTML(cover.deckLabel||deck)}</div>`
-      +`<div class="dc-chips"><span class="chip">${st.round+1}周目 ${st.on}/${st.n}語</span></div></div></div>`; }).join("");
+      +`<div class="dc-chips"><span class="chip">${shRoundLabel(st.list,st.round)} ${st.on}/${st.n}語</span></div></div></div>`; }).join("");
   const fDecks=shFieldDecks(); if(!fDecks.length) return lvHtml;
   const fScenes=SCN.list.filter(s=>!shIsLv(s.deck));
   const lastF=fDecks.includes(APP.settings.sheetFieldLast)?APP.settings.sheetFieldLast:fDecks[0];
   const fRound=Number.isInteger(APP.settings.sheetFieldRound)?Math.min(APP.settings.sheetFieldRound,SHEET_ROUNDS-1):(((APP.settings.sheetPos||{})[lastF]||{}).round||0);
   const fc=shCount(fScenes,fRound), fCover=SCN.list.find(s=>s.deck===lastF)||fScenes[0];
   const fHtml=`<div class="scenecard" data-sheet="${escapeHTML(lastF)}"><img src="${escapeHTML(fCover.thumb||fCover.image)}" alt="" loading="lazy" /><div class="dc-main"><div class="dc-name">☑ チェックシート：分野別</div>`
-    +`<div class="dc-chips"><span class="chip">${fRound+1}周目 ${fc.on}/${fc.n}語</span><span class="chip">${fDecks.length}分野・${fScenes.length}場面</span><span class="chip">${APP.settings.sheetFieldLast?"前回：":"最初："}${escapeHTML(fCover.deckLabel||lastF)}</span></div></div></div>`;
+    +`<div class="dc-chips"><span class="chip">${shRoundLabel(fScenes,fRound)} ${fc.on}/${fc.n}語</span><span class="chip">${fDecks.length}分野・${fScenes.length}場面</span><span class="chip">${APP.settings.sheetFieldLast?"前回：":"最初："}${escapeHTML(fCover.deckLabel||lastF)}</span></div></div></div>`;
   return lvHtml+fHtml; }
 function shScene_(){ return sh.list[sh.i]; }
 function shInfo(s,w){ const c=scCardFor(scDeckCached(s),w.en); return { ja:(c&&c.ja)||w.ja||"", ipa:(c&&c.ipa)||"", core:(c&&c.core)||"" }; }
@@ -1829,7 +1839,7 @@ function openSheet(deck, from, opts){ const list=SCN.list.filter(s=>s.deck===dec
 function shClose(){ shMenuOpen(false); shSavePos(); stopSpeak(); const from=sh&&sh.from; sh=null; if(from==="home") goHome(); else openSceneIndex(); }
 /* デッキ切替メニュー（↑↓とEnter、またはクリック） */
 function shMenuRender(){ $("shMenu").innerHTML=shDecks().map((d,i)=>{ const st=shDeckStat(d);
-    return `<button class="sh-mi${d===sh.deck?" cur":""}${i===sh.menu?" hi":""}" data-deck="${escapeHTML(d)}" tabindex="-1"><span>${escapeHTML(st.list[0].deckLabel||d)}</span><small>${st.round+1}周目 ${st.on}/${st.n}語</small><i style="width:${st.n?st.on/st.n*100:0}%"></i></button>`; }).join("");
+    return `<button class="sh-mi${d===sh.deck?" cur":""}${i===sh.menu?" hi":""}" data-deck="${escapeHTML(d)}" tabindex="-1"><span>${escapeHTML(st.list[0].deckLabel||d)}</span><small>${shRoundLabel(st.list,st.round)} ${st.on}/${st.n}語</small><i style="width:${st.n?st.on/st.n*100:0}%"></i></button>`; }).join("");
   const hi=$("shMenu").querySelector(".sh-mi.hi"); if(hi) hi.scrollIntoView({block:"nearest"}); }
 function shMenuOpen(on){ if(!sh) return; sh.menu=on?Math.max(0,shDecks().indexOf(sh.deck)):null; $("shMenu").style.display=on?"":"none"; if(on) shMenuRender(); }
 function shMenuMove(d){ const n=shDecks().length; sh.menu=(sh.menu+d+n)%n; shMenuRender(); }
@@ -1845,10 +1855,13 @@ function shSceneRender(){ const s=shScene_(), img=$("shImg"); img.alt=s.titleEn|
   shPaint(); }
 function shPaint(){ const s=shScene_(), w=s.words[sh.row], open=!sh.cover||sh.shown;
   const total=sh.list.reduce((a,x)=>a+x.words.length,0), cur=shCount(sh.list,sh.round);
-  let sub=`${s.title} ・ ${sh.round+1}周目 ${cur.on}/${total}語チェック（残り${total-cur.on}語）`;
+  const base=shSet(s)*SHEET_ROUNDS, scc=shCount([s],sh.round);
+  let sub=`${s.title} ・ ${base+sh.round+1}周目 ${scc.on}/${scc.n}語 ／ デッキ全体 ${cur.on}/${total}語（残り${total-cur.on}語）`;
   if(sh.isField){ const allF=shCount(SCN.list.filter(x=>!shIsLv(x.deck)),sh.round); sub+=` ／ 分野別計 ${allF.on}/${allF.n}語`; }
   $("shSub").textContent=sub;
-  $("shRounds").innerHTML=Array.from({length:SHEET_ROUNDS},(_,r)=>`<button class="sh-round${r===sh.round?" active":""}" data-r="${r}" tabindex="-1">${r+1}周目<b>${shCount(sh.list,r).on}</b></button>`).join("");
+  $("shRounds").innerHTML=Array.from({length:SHEET_ROUNDS},(_,r)=>`<button class="sh-round${r===sh.round?" active":""}" data-r="${r}" tabindex="-1">${base+r+1}周目<b>${shCount([s],r).on}/${s.words.length}</b></button>`).join("");
+  const full=Array.from({length:SHEET_ROUNDS},(_,r)=>r).every(r=>shCount([s],r).on===s.words.length), nb=$("shNextSet");
+  nb.classList.toggle("ready",full); nb.innerHTML=`次の周へ<b>${base+SHEET_ROUNDS+1}〜${base+2*SHEET_ROUNDS}周目</b>`;
   $("shCover").textContent=sh.cover?"下敷き：あり":"下敷き：なし";
   const fbox=$("shFields");
   if(sh.isField){ const fDecks=shFieldDecks(); fbox.style.display="";
@@ -1858,12 +1871,12 @@ function shPaint(){ const s=shScene_(), w=s.words[sh.row], open=!sh.cover||sh.sh
   } else { fbox.style.display="none"; fbox.innerHTML=""; }
   const many=sh.list.length>5; $("shTabs").classList.toggle("many",many);
   $("shTabs").innerHTML=sh.list.map((x,i)=>{ const c=shCount([x],sh.round), label=(many&&i!==sh.i)?`${i+1}`:`${i+1}. ${escapeHTML(x.title)}`;
-    return `<button class="sh-tab${i===sh.i?" active":""}" data-i="${i}" tabindex="-1" title="${escapeHTML(x.title)}">${label}<small>${c.on}/${c.n}</small><i style="width:${c.n?c.on/c.n*100:0}%"></i></button>`; }).join("");
+    return `<button class="sh-tab${i===sh.i?" active":""}" data-i="${i}" tabindex="-1" title="${escapeHTML(x.title)}">${label}${shSet(x)?`<em>${shSet(x)*SHEET_ROUNDS+1}〜</em>`:""}<small>${c.on}/${c.n}</small><i style="width:${c.n?c.on/c.n*100:0}%"></i></button>`; }).join("");
   const tabs=$("shTabs"), at=tabs.querySelector(".active"); if(at) tabs.scrollLeft=at.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-at.offsetWidth)/2;
   const rows=$("shRows"); rows.classList.toggle("cover",sh.cover); rows.classList.toggle("dense",s.words.length>12);
   rows.innerHTML=s.words.map((x,r)=>{ const m=shMarks(s,x), inf=shInfo(s,x);
     return `<div class="sh-row${r===sh.row?" cur":""}${r===sh.row&&sh.shown?" show":""}" data-r="${r}"><div class="sh-boxes">`
-      +Array.from({length:SHEET_ROUNDS},(_,k)=>`<span class="sh-box${m[k]?" on":""}${k===sh.round?" act":""}" data-k="${k}" role="checkbox" aria-checked="${!!m[k]}" title="${k+1}周目"></span>`).join("")
+      +Array.from({length:SHEET_ROUNDS},(_,k)=>`<span class="sh-box${m[k]?" on":""}${k===sh.round?" act":""}" data-k="${k}" data-n="${base+k+1}" role="checkbox" aria-checked="${!!m[k]}" title="${base+k+1}周目"></span>`).join("")
       +`</div><div class="sh-no">${r+1}</div><div class="sh-en">${escapeHTML(x.en)}</div><div class="sh-ipa">${escapeHTML(inf.ipa)}</div>`
       +`<div class="sh-ans"><div class="sh-j">${escapeHTML(inf.ja)}</div><div class="sh-c">${escapeHTML(inf.core)}</div></div></div>`; }).join("");
   const row=rows.querySelector(".sh-row.cur"); if(row) row.scrollIntoView({block:"nearest"});
@@ -1888,7 +1901,7 @@ function shGoScene(i){ if(!sh.list[i]||i===sh.i) return; sh.i=i; sh.row=0; sh.sh
 function shToggle(r, round, advance){ const s=shScene_(), w=s.words[r], key=w.en.toLowerCase();
   const bySc=APP.sheet[s.id]||(APP.sheet[s.id]={}), m=Array.isArray(bySc[key])?bySc[key]:(bySc[key]=Array(SHEET_ROUNDS).fill(0));
   m[round]=m[round]?0:1; shSavePos();
-  if(m[round]&&advance){ if(!shMove(1)){ const c=shCount(sh.list,round); toast(`最後の語です。${round+1}周目は ${c.on}/${c.n}語チェック`); } }
+  if(m[round]&&advance){ if(!shMove(1)){ const c=shCount(sh.list,round); toast(`最後の語です。${shRoundLabel(sh.list,round)}は ${c.on}/${c.n}語チェック`); } }
   else shPaint(); }
 function shReveal(on){ if(!sh.cover){ if(on) speakSeq([enItem(shScene_().words[sh.row].en)]); return; }
   if(sh.shown===on) return; sh.shown=on; shPaint(); if(on) speakSeq([enItem(shScene_().words[sh.row].en)]); else stopSpeak(); }
@@ -1898,11 +1911,20 @@ function shToggleCover(){ sh.cover=!sh.cover; sh.shown=false; shSavePos(); shPai
 function shNextOpen(){ const flat=[]; sh.list.forEach((s,i)=>s.words.forEach((w,r)=>flat.push({i,r,on:shMarks(s,w)[sh.round]})));
   const at=flat.findIndex(x=>x.i===sh.i&&x.r===sh.row);
   for(let k=1;k<=flat.length;k++){ const x=flat[(at+k)%flat.length]; if(!x.on){ const same=x.i===sh.i; sh.i=x.i; sh.row=x.r; sh.shown=false; if(same) shPaint(); else { shSavePos(); shSceneRender(); } return; } }
-  toast(`${sh.round+1}周目は全部チェック済みです`); }
+  toast(`${shRoundLabel(sh.list,sh.round)}は全部チェック済みです`); }
 function shReset(){ const c=shCount(sh.list,sh.round); if(!c.on) return;
   const label=(sh.list[0]&&sh.list[0].deckLabel)||sh.deck;
-  if(!confirm(`「${label}」の${sh.round+1}周目のチェック ${c.on}語分を全部外します。よろしいですか？`)) return;
+  if(!confirm(`「${label}」の${shRoundLabel(sh.list,sh.round)}のチェック ${c.on}語分を全部外します。よろしいですか？`)) return;
   sh.list.forEach(s=>s.words.forEach(w=>{ const m=(APP.sheet[s.id]||{})[w.en.toLowerCase()]; if(Array.isArray(m)) m[sh.round]=0; })); sh.shown=false; shSavePos(); shPaint(); }
+
+/* この場面の3列を空けて次の3周へ。外す前の✓は sheetHist に控える */
+function shNextSet(){ const s=shScene_(), k=shSet(s), base=k*SHEET_ROUNDS;
+  const left=s.words.reduce((a,w)=>{ const m=shMarks(s,w); for(let r=0;r<SHEET_ROUNDS;r++) if(!m[r]) a++; return a; },0);
+  if(!confirm(`「${s.title}」を ${base+SHEET_ROUNDS+1}〜${base+2*SHEET_ROUNDS}周目に進めます。`+(left?`まだ空欄が ${left}か所あります。`:"")+`今の✓は外れます。よろしいですか？`)) return;
+  const hist=APP.settings.sheetHist||(APP.settings.sheetHist={});
+  (hist[s.id]||(hist[s.id]=[])).push({ set:k, at:new Date().toISOString(), marks:JSON.parse(JSON.stringify(APP.sheet[s.id]||{})) });
+  APP.sheet[s.id]={}; (APP.settings.sheetSets||(APP.settings.sheetSets={}))[s.id]=k+1;
+  sh.round=0; sh.row=0; sh.shown=false; shSavePos(); shPaint(); toast(`${base+SHEET_ROUNDS+1}周目から始めます`); }
 
 /* 瞬間モードの裏面に、その語の場面の該当部分を拡大して出す */
 function flSceneCrop(c){ const box=$("flScene"), hit=RecallPractice.sceneHit(fl&&fl.deckId,c.en);
@@ -2240,7 +2262,7 @@ function bind(){
   $("sceneList").addEventListener("click",e=>{ const shb=e.target.closest("[data-sheet]"); if(shb){ openSheet(shb.dataset.sheet,"home"); return; } if(e.target.closest("[data-sceneindex]")){ openSceneIndex(); return; } const b=e.target.closest("[data-scene]"); if(b) openScene(b.dataset.scene, "home"); });
   $("listScenes").addEventListener("click",e=>{ const b=e.target.closest("[data-scene]"); if(b) openScene(b.dataset.scene, "list"); });
   $("sciBody").addEventListener("click",e=>{ const shb=e.target.closest("[data-sheet]"); if(shb){ openSheet(shb.dataset.sheet,"index"); return; } const b=e.target.closest("[data-scene]"); if(b) openScene(b.dataset.scene, "index"); });
-  $("shClose").onclick=()=>shClose(); $("shCover").onclick=e=>{ e.currentTarget.blur(); shToggleCover(); }; $("shReset").onclick=e=>{ e.currentTarget.blur(); shReset(); };
+  $("shClose").onclick=()=>shClose(); $("shCover").onclick=e=>{ e.currentTarget.blur(); shToggleCover(); }; $("shReset").onclick=e=>{ e.currentTarget.blur(); shReset(); }; $("shNextSet").onclick=e=>{ e.currentTarget.blur(); if(sh) shNextSet(); };
   $("shRows").addEventListener("click",e=>{ const row=e.target.closest(".sh-row"); if(!row||!sh) return; const r=+row.dataset.r, box=e.target.closest(".sh-box");
     if(box){ sh.row=r; sh.shown=false; shToggle(r,+box.dataset.k,false); return; }
     if(r===sh.row&&sh.shown){ shReveal(false); return; } sh.row=r; sh.shown=false; shPaint(); shReveal(true); });
@@ -2368,6 +2390,7 @@ function bind(){
       if(code==="KeyS"){ e.preventDefault(); shToggleCover(); return; }
       if(code==="KeyP"){ e.preventDefault(); speakSeq([enItem(shScene_().words[sh.row].en)]); return; }
       if(code==="KeyU"){ e.preventDefault(); shNextOpen(); return; }
+      if(code==="KeyN"){ e.preventDefault(); shNextSet(); return; }
       if(code==="KeyD"){ e.preventDefault(); shMenuOpen(true); return; }
       return; }
     if(document.body.dataset.view==="sceneIndex"){ if(e.key==="Escape"){ e.preventDefault(); goHome(); } return; }
