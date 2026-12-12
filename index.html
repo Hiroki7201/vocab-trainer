@@ -367,6 +367,21 @@
   .sh-tab i{position:absolute; left:0; bottom:0; height:3px; background:var(--ok);}
   .sh-tabs.many .sh-tab{padding:5px 9px;}
   .sh-tabs.many .sh-tab small{margin-left:4px;}
+  .sh-auto{position:relative; overflow:hidden; display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; padding:7px 10px 9px; border:1px solid var(--line); border-radius:12px; background:var(--surface);}
+  .sh-auto.running{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent-soft);}
+  .sh-auto-btn{padding:7px 14px; font-size:13px; border-radius:9px;}
+  .sh-auto-btn.running{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .sh-auto-ctl{padding:6px 10px; font-size:12px; border-radius:9px; color:var(--muted); font-weight:600;}
+  .sh-auto-ctl.on{border-color:var(--accent); background:var(--accent-soft); color:var(--accent);}
+  .sh-auto-st{margin-left:auto; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .sh-auto-st:empty{display:none;}
+  .sh-auto.running .sh-auto-st{color:var(--accent); font-weight:600;}
+  .sh-auto-prog{position:absolute; left:0; right:0; bottom:0; height:3px; background:transparent; pointer-events:none;}
+  .sh-auto-prog i{display:block; width:100%; height:100%; background:var(--accent); transform-origin:left; transform:scaleX(0);}
+  .sh-auto-prog.show i{background:var(--ok);}
+  @keyframes shAutoFill{from{transform:scaleX(0);} to{transform:scaleX(1);}}
+  @keyframes shAutoDrain{from{transform:scaleX(1);} to{transform:scaleX(0);}}
+  @media (prefers-reduced-motion: reduce){ .sh-auto-prog i{animation:none !important;} }
   .sh-body{display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:18px; align-items:start;}
   .sh-rows{border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--surface);}
   .sh-row{display:grid; grid-template-columns:84px 24px minmax(104px,1fr) minmax(84px,.82fr) minmax(0,1.75fr); align-items:center; column-gap:8px; padding:0 10px; min-height:42px; border-bottom:1px solid var(--line); cursor:pointer;}
@@ -426,6 +441,10 @@
     .sh-row{grid-template-columns:84px 20px minmax(0,1fr); padding:6px 8px;}
     .sh-ipa{grid-column:3;}
     .sh-ans{grid-column:1 / -1; border-left:0; border-top:2px dashed var(--line); padding:3px 0 0; min-height:38px; margin-top:4px;}
+    .sh-auto{padding:6px 8px 8px; gap:5px;}
+    .sh-auto-btn{padding:6px 11px; font-size:12.5px;}
+    .sh-auto-ctl{padding:5px 8px; font-size:11.5px;}
+    .sh-auto-st{margin-left:0; width:100%; font-size:11.5px;}
   }
   .xbtn:disabled{opacity:.35; cursor:default;}
   .sc-nav{display:flex; gap:8px; align-items:center; margin-top:22px;}
@@ -919,13 +938,23 @@
     </div>
     <div class="sh-fields" id="shFields" style="display:none;"></div>
     <div class="sh-tabs" id="shTabs"></div>
+    <div class="sh-auto" id="shAutoBar">
+      <button class="btn solid sm sh-auto-btn" id="shAutoToggle" tabindex="-1" title="この場面を1単語ずつ自動で再生・停止 (A)">▶ スタート</button>
+      <button class="btn ghost sm sh-auto-ctl" id="shAutoRestart" tabindex="-1" title="この場面の1語目から自動スタート" style="display:none;">↺ 1語目から</button>
+      <button class="btn ghost sm sh-auto-ctl" id="shAutoThink" tabindex="-1" title="音声のあと訳が出るまでの秒数（クリックで切替）"></button>
+      <button class="btn ghost sm sh-auto-ctl" id="shAutoShow" tabindex="-1" title="訳と絵を表示する秒数（クリックで切替）"></button>
+      <button class="btn ghost sm sh-auto-ctl" id="shAutoScope" tabindex="-1" title="再生対象を切替（全語／未チェックのみ）"></button>
+      <button class="btn ghost sm sh-auto-ctl" id="shAutoChain" tabindex="-1" title="場面の最後で止めるか、次の場面へ連続再生するか切替"></button>
+      <span class="sh-auto-st" id="shAutoStatus" role="status" aria-live="polite"></span>
+      <span class="sh-auto-prog" id="shAutoProgWrap" aria-hidden="true"><i id="shAutoProg"></i></span>
+    </div>
     <div class="sh-body">
       <div class="sh-rows" id="shRows"></div>
       <div class="sh-right">
         <div class="sc-imgbox sh-pic" id="shPic"><img id="shImg" alt="" /><div id="shPins"></div><div class="sh-veil">→ で絵を表示</div></div>
         <div class="sh-detail" id="shDetail"></div>
         <div class="sh-foot">
-          <div class="khint"><kbd>↑</kbd><kbd>↓</kbd> 移動 ／ <kbd>Space</kbd>・<kbd>Enter</kbd> チェック（付けると次の語へ、もう一度で外す） ／ <kbd>→</kbd> 訳と絵を見る ／ <kbd>←</kbd> 隠す ／ <kbd>P</kbd> 発音 ／ <kbd>U</kbd> 次の未チェックへ ／ <kbd>N</kbd> この場面を次の周へ ／ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 周の切替 ／ <kbd>S</kbd> 下敷きなし ／ <kbd>D</kbd> デッキ切替 ／ <kbd>Esc</kbd> 閉じる</div>
+          <div class="khint"><kbd>↑</kbd><kbd>↓</kbd> 移動 ／ <kbd>Space</kbd>・<kbd>Enter</kbd> チェック（付けると次の語へ、もう一度で外す） ／ <kbd>→</kbd> 訳と絵を見る ／ <kbd>←</kbd> 隠す ／ <kbd>P</kbd> 発音 ／ <kbd>A</kbd> 自動再生 ／ <kbd>U</kbd> 次の未チェックへ ／ <kbd>N</kbd> この場面を次の周へ ／ <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 周の切替 ／ <kbd>S</kbd> 下敷きなし ／ <kbd>D</kbd> デッキ切替 ／ <kbd>Esc</kbd> 閉じる</div>
           <button class="btn ghost sm danger" id="shReset">この周のチェックを全部外す</button>
         </div>
       </div>
@@ -955,7 +984,8 @@ function defaultSettings(){
   return { rate:0.9, enVoice:"", jaVoice:"", newPerDay:20,
            enRepeat:2, jaRepeat:0, autoplay:true, readEx:false, readChunk:false,
            audio:true, dir:"en2ja", strength:"normal", theme:"light", audioJp:"both",
-           elEnabled:false, elKey:"", elVoice:"", elModel:"eleven_multilingual_v2", flashLimit:2000, flashPeek:1200, hqAudio:true };
+           elEnabled:false, elKey:"", elVoice:"", elModel:"eleven_multilingual_v2", flashLimit:2000, flashPeek:1200, hqAudio:true,
+           sheetAutoThink:1500, sheetAutoShow:1500, sheetAutoScope:"all", sheetAutoNextScene:false };
 }
 function defaultStudyCategories(){
   return [
@@ -987,6 +1017,7 @@ function saveAPP(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(APP)); }
 
 function showView(name){
   RecallPractice.onViewChange(name);
+  if(name!=="sheet" && shAuto) shAutoStop({ noPaint:true, noSave:true, clearFlags:true });
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
   $(name+"View").classList.add("active");
   document.body.dataset.view=name;
@@ -1500,7 +1531,11 @@ let wakeLock=null;
 async function acquireWakeLock(){ try{ if(navigator.wakeLock && !wakeLock){ wakeLock=await navigator.wakeLock.request("screen");
   wakeLock.addEventListener("release",()=>{ wakeLock=null; }); } }catch(e){ wakeLock=null; } }
 function releaseWakeLock(){ try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock=null; }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && audio && audio.playing) acquireWakeLock(); });
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden && shAuto) shAutoStop({ keepPaused:true });
+  if(document.visibilityState==="visible" && audio && audio.playing) acquireWakeLock();
+});
+window.addEventListener("pagehide",()=>{ if(shAuto) shAutoStop({ keepPaused:true }); });
 function startAudioMode(deckId, keys){ if(!keys||!keys.length){ toast("対象の単語がありません"); return; }
   audio={ deckId, keys:keys.slice(), idx:0, playing:true, loop:true }; $("audioLoop").textContent="🔁 くり返し: ON";
   acquireWakeLock();
@@ -1799,7 +1834,11 @@ function scClose(){ scStopStory(); stopSpeak(); const from=sc&&sc.from; sc=null;
    保存：APP.sheet[場面ID][単語小文字] = [1周目,2周目,3周目]（0/1）
    ========================================================================= */
 const SHEET_ROUNDS=3;
-let sh=null;
+const SH_AUTO_THINKS=[1000,1500,2000,2500,3000];
+const SH_AUTO_SHOWS=[1000,1500,2000,3000];
+const SH_AUTO_GAP=350;
+const SH_AUTO_SCENE_GAP=900;
+let sh=null, shAuto=null, shAutoSeq=0;
 /* 3列を使い切った場面は「次の周へ」で列を空け、4〜6周目、7〜9周目…と進める（場面ごとに数える）
    保存：APP.settings.sheetSets[場面ID] = 済んだ組の数。外した✓は APP.settings.sheetHist に控える */
 function shSet(s){ return ((APP.settings.sheetSets||{})[s.id])|0; }
@@ -1829,19 +1868,19 @@ function shSavePos(){ if(!sh) return; const p=APP.settings.sheetPos||(APP.settin
   p[sh.deck]={ scene:shScene_().id, row:sh.row, round:sh.round, cover:sh.cover }; APP.settings.sheetLast=sh.deck;
   if(sh.isField){ APP.settings.sheetFieldLast=sh.deck; APP.settings.sheetFieldRound=sh.round; }
   saveAPP(); }
-function openSheet(deck, from, opts){ const list=SCN.list.filter(s=>s.deck===deck); if(!list.length) return; scStopStory(); stopSpeak();
+function openSheet(deck, from, opts){ const list=SCN.list.filter(s=>s.deck===deck); if(!list.length) return; shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); scStopStory(); stopSpeak();
   const isField=!shIsLv(deck), pos=(APP.settings.sheetPos||{})[deck]||{}, i=Math.max(0,list.findIndex(s=>s.id===pos.scene));
   const round=(opts&&typeof opts.round==="number")?opts.round:(isField&&Number.isInteger(APP.settings.sheetFieldRound)?APP.settings.sheetFieldRound:(pos.round||0));
   const cover=(opts&&typeof opts.cover==="boolean")?opts.cover:(pos.cover!==false);
-  sh={ deck, isField, list, i, row:Math.min(pos.row||0,list[i].words.length-1), round:Math.min(round,SHEET_ROUNDS-1), cover, shown:false, from:from||"index" };
+  sh={ deck, isField, list, i, row:Math.min(pos.row||0,list[i].words.length-1), round:Math.min(round,SHEET_ROUNDS-1), cover, shown:false, autoPaused:false, autoDone:false, from:from||"index" };
   $("shTitle").textContent="チェックシート ・ "+(isField?"分野別：":"")+(list[0].deckLabel||deck)+" ▾";
   shSavePos(); shSceneRender(); showView("sheet"); }
-function shClose(){ shMenuOpen(false); shSavePos(); stopSpeak(); const from=sh&&sh.from; sh=null; if(from==="home") goHome(); else openSceneIndex(); }
+function shClose(){ shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); shMenuOpen(false); shSavePos(); stopSpeak(); const from=sh&&sh.from; sh=null; if(from==="home") goHome(); else openSceneIndex(); }
 /* デッキ切替メニュー（↑↓とEnter、またはクリック） */
 function shMenuRender(){ $("shMenu").innerHTML=shDecks().map((d,i)=>{ const st=shDeckStat(d);
     return `<button class="sh-mi${d===sh.deck?" cur":""}${i===sh.menu?" hi":""}" data-deck="${escapeHTML(d)}" tabindex="-1"><span>${escapeHTML(st.list[0].deckLabel||d)}</span><small>${shRoundLabel(st.list,st.round)} ${st.on}/${st.n}語</small><i style="width:${st.n?st.on/st.n*100:0}%"></i></button>`; }).join("");
   const hi=$("shMenu").querySelector(".sh-mi.hi"); if(hi) hi.scrollIntoView({block:"nearest"}); }
-function shMenuOpen(on){ if(!sh) return; sh.menu=on?Math.max(0,shDecks().indexOf(sh.deck)):null; $("shMenu").style.display=on?"":"none"; if(on) shMenuRender(); }
+function shMenuOpen(on){ if(!sh) return; if(on && shAuto) shAutoStop({ keepPaused:true }); sh.menu=on?Math.max(0,shDecks().indexOf(sh.deck)):null; $("shMenu").style.display=on?"":"none"; if(on) shMenuRender(); }
 function shMenuMove(d){ const n=shDecks().length; sh.menu=(sh.menu+d+n)%n; shMenuRender(); }
 function shMenuPick(deck){ shMenuOpen(false); if(deck===sh.deck) return; shSavePos();
   const sameGroup=sh.isField&&!shIsLv(deck);
@@ -1887,44 +1926,211 @@ function shPaint(){ const s=shScene_(), w=s.words[sh.row], open=!sh.cover||sh.sh
     bub.style.left=Math.max(22,Math.min(78,w.x*100))+"%"; bub.style.top=(w.y*100)+"%"; bub.style.transform=below?"translate(-50%, 20px)":""; bub.style.display=""; }
   else bub.style.display="none";
   const head=`<div class="sh-d-en">${escapeHTML(w.en)}<span>${escapeHTML(inf.ipa)}</span></div>`;
+  let hintText="意味と絵の場所を言えたら Space。出てこなければ → で訳と絵を見る。";
+  if(shAuto){
+    if(shAuto.phase==="speak") hintText="音声を再生中… 意味を思い浮かべてください。";
+    else if(shAuto.phase==="wait") hintText="意味を思い浮かべてください…（まもなく訳を表示します）";
+    else if(shAuto.phase==="gap") hintText="次の語へ進みます…";
+  }
   $("shDetail").innerHTML= open
     ? head+`<div class="sh-d-ja">${escapeHTML(inf.ja)}</div>${inf.core?`<div class="sh-d-core">${escapeHTML(inf.core)}</div>`:""}`
       +`<div class="sh-d-hook">${w.role?`<span class="sh-d-role">絵：${escapeHTML(w.role)}。</span>`:""}${escapeHTML(w.hook||"")}</div>`
-    : head+`<div class="sh-d-hint">意味と絵の場所を言えたら Space。出てこなければ → で訳と絵を見る。</div>`; }
-function shMove(d){ const s=shScene_(), r=sh.row+d; sh.shown=false;
+    : head+`<div class="sh-d-hint">${hintText}</div>`;
+  shAutoPaint(); }
+function shMove(d){ shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); const s=shScene_(), r=sh.row+d; sh.shown=false;
   if(r>=0&&r<s.words.length){ sh.row=r; shPaint(); return true; }
   const j=sh.i+(d>0?1:-1);
   if(j<0||j>=sh.list.length){ shPaint(); return false; }
   sh.i=j; sh.row=d>0?0:sh.list[j].words.length-1; shSavePos(); shSceneRender(); return true; }
-function shGoScene(i){ if(!sh.list[i]||i===sh.i) return; sh.i=i; sh.row=0; sh.shown=false; shSavePos(); shSceneRender(); }
+function shGoScene(i){ if(!sh.list[i]||i===sh.i) return; shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); sh.i=i; sh.row=0; sh.shown=false; shSavePos(); shSceneRender(); }
 /* チェックを付けたら次の語へ（紙で上から順に✓していく動き）。外したときはその場に留まる */
 function shToggle(r, round, advance){ const s=shScene_(), w=s.words[r], key=w.en.toLowerCase();
   const bySc=APP.sheet[s.id]||(APP.sheet[s.id]={}), m=Array.isArray(bySc[key])?bySc[key]:(bySc[key]=Array(SHEET_ROUNDS).fill(0));
   m[round]=m[round]?0:1; shSavePos();
   if(m[round]&&advance){ if(!shMove(1)){ const c=shCount(sh.list,round); toast(`最後の語です。${shRoundLabel(sh.list,round)}は ${c.on}/${c.n}語チェック`); } }
   else shPaint(); }
-function shReveal(on){ if(!sh.cover){ if(on) speakSeq([enItem(shScene_().words[sh.row].en)]); return; }
+function shReveal(on){ shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); if(!sh.cover){ if(on) speakSeq([enItem(shScene_().words[sh.row].en)]); return; }
   if(sh.shown===on) return; sh.shown=on; shPaint(); if(on) speakSeq([enItem(shScene_().words[sh.row].en)]); else stopSpeak(); }
-function shSetRound(r){ if(r<0||r>=SHEET_ROUNDS) return; sh.round=r; sh.shown=false; shSavePos(); shPaint(); }
-function shToggleCover(){ sh.cover=!sh.cover; sh.shown=false; shSavePos(); shPaint(); }
+function shSetRound(r){ if(r<0||r>=SHEET_ROUNDS) return; shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); sh.round=r; sh.shown=false; shSavePos(); shPaint(); }
+function shToggleCover(){ shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); sh.cover=!sh.cover; sh.shown=false; shSavePos(); shPaint(); }
 /* 次の未チェックへ（今の語の次から順に探し、最後まで行ったら先頭へ戻る） */
-function shNextOpen(){ const flat=[]; sh.list.forEach((s,i)=>s.words.forEach((w,r)=>flat.push({i,r,on:shMarks(s,w)[sh.round]})));
+function shNextOpen(){ shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); const flat=[]; sh.list.forEach((s,i)=>s.words.forEach((w,r)=>flat.push({i,r,on:shMarks(s,w)[sh.round]})));
   const at=flat.findIndex(x=>x.i===sh.i&&x.r===sh.row);
   for(let k=1;k<=flat.length;k++){ const x=flat[(at+k)%flat.length]; if(!x.on){ const same=x.i===sh.i; sh.i=x.i; sh.row=x.r; sh.shown=false; if(same) shPaint(); else { shSavePos(); shSceneRender(); } return; } }
   toast(`${shRoundLabel(sh.list,sh.round)}は全部チェック済みです`); }
 function shReset(){ const c=shCount(sh.list,sh.round); if(!c.on) return;
+  if(shAuto) shAutoStop({ keepPaused:true });
   const label=(sh.list[0]&&sh.list[0].deckLabel)||sh.deck;
   if(!confirm(`「${label}」の${shRoundLabel(sh.list,sh.round)}のチェック ${c.on}語分を全部外します。よろしいですか？`)) return;
-  sh.list.forEach(s=>s.words.forEach(w=>{ const m=(APP.sheet[s.id]||{})[w.en.toLowerCase()]; if(Array.isArray(m)) m[sh.round]=0; })); sh.shown=false; shSavePos(); shPaint(); }
+  sh.list.forEach(s=>s.words.forEach(w=>{ const m=(APP.sheet[s.id]||{})[w.en.toLowerCase()]; if(Array.isArray(m)) m[sh.round]=0; })); sh.shown=false; sh.autoPaused=false; sh.autoDone=false; shSavePos(); shPaint(); }
 
 /* この場面の3列を空けて次の3周へ。外す前の✓は sheetHist に控える */
 function shNextSet(){ const s=shScene_(), k=shSet(s), base=k*SHEET_ROUNDS;
+  if(shAuto) shAutoStop({ keepPaused:true });
   const left=s.words.reduce((a,w)=>{ const m=shMarks(s,w); for(let r=0;r<SHEET_ROUNDS;r++) if(!m[r]) a++; return a; },0);
   if(!confirm(`「${s.title}」を ${base+SHEET_ROUNDS+1}〜${base+2*SHEET_ROUNDS}周目に進めます。`+(left?`まだ空欄が ${left}か所あります。`:"")+`今の✓は外れます。よろしいですか？`)) return;
   const hist=APP.settings.sheetHist||(APP.settings.sheetHist={});
   (hist[s.id]||(hist[s.id]=[])).push({ set:k, at:new Date().toISOString(), marks:JSON.parse(JSON.stringify(APP.sheet[s.id]||{})) });
   APP.sheet[s.id]={}; (APP.settings.sheetSets||(APP.settings.sheetSets={}))[s.id]=k+1;
-  sh.round=0; sh.row=0; sh.shown=false; shSavePos(); shPaint(); toast(`${base+SHEET_ROUNDS+1}周目から始めます`); }
+  sh.round=0; sh.row=0; sh.shown=false; sh.autoPaused=false; sh.autoDone=false; shSavePos(); shPaint(); toast(`${base+SHEET_ROUNDS+1}周目から始めます`); }
+
+/* =========================================================================
+   チェックシート：場面ごとの自動再生（音声 → 待機 → 訳と絵を表示 → 非表示で次へ）
+   ========================================================================= */
+function shAutoThink(){ const v=APP.settings.sheetAutoThink; return SH_AUTO_THINKS.includes(v)?v:1500; }
+function shAutoShow(){ const v=APP.settings.sheetAutoShow; return SH_AUTO_SHOWS.includes(v)?v:1500; }
+function shAutoScope(){ return APP.settings.sheetAutoScope==="unchecked"?"unchecked":"all"; }
+function shAutoNextScene(){ return !!APP.settings.sheetAutoNextScene; }
+function shAutoCycleThink(){ const i=SH_AUTO_THINKS.indexOf(shAutoThink()); APP.settings.sheetAutoThink=SH_AUTO_THINKS[(i+1)%SH_AUTO_THINKS.length]; saveAPP(); shAutoPaint(); }
+function shAutoCycleShow(){ const i=SH_AUTO_SHOWS.indexOf(shAutoShow()); APP.settings.sheetAutoShow=SH_AUTO_SHOWS[(i+1)%SH_AUTO_SHOWS.length]; saveAPP(); shAutoPaint(); }
+function shAutoToggleScope(){
+  const was=!!shAuto;
+  if(was) shAutoStop({ keepPaused:true, noPaint:true });
+  APP.settings.sheetAutoScope=shAutoScope()==="unchecked"?"all":"unchecked";
+  saveAPP();
+  if(was) shAutoStart(false); else shAutoPaint();
+}
+function shAutoToggleChain(){ APP.settings.sheetAutoNextScene=!shAutoNextScene(); saveAPP(); shAutoPaint(); }
+function shAutoMatch(s, w){ return shAutoScope()==="all" || !shMarks(s,w)[sh.round]; }
+function shAutoFindNext(sceneIdx, rowIdx, includeCurrent){
+  const curS=sh.list[sceneIdx];
+  if(curS){
+    const from=includeCurrent?rowIdx:(rowIdx+1);
+    for(let r=Math.max(0,from); r<curS.words.length; r++){
+      if(shAutoMatch(curS, curS.words[r])) return { i:sceneIdx, row:r, changedScene:false };
+    }
+  }
+  if(!shAutoNextScene()) return null;
+  for(let i=sceneIdx+1; i<sh.list.length; i++){
+    const s=sh.list[i];
+    for(let r=0; r<s.words.length; r++){
+      if(shAutoMatch(s, s.words[r])) return { i, row:r, changedScene:true };
+    }
+  }
+  return null;
+}
+function shAutoPaint(){
+  const bar=$("shAutoBar"); if(!bar||!sh) return;
+  const s=shScene_(), running=!!shAuto, total=s.words.length, pos=(sh.row+1)+"/"+total;
+  const unch=shAutoScope()==="unchecked", chain=shAutoNextScene();
+  bar.classList.toggle("running", running);
+  const tog=$("shAutoToggle");
+  tog.classList.toggle("running", running);
+  tog.textContent=running?"■ ストップ":sh.autoPaused?"▶ 続きから":"▶ スタート";
+  $("shAutoRestart").style.display=(running||sh.row>0)?"":"none";
+  $("shAutoThink").textContent="⏱ 音→訳 "+(shAutoThink()/1000).toFixed(1)+"秒";
+  $("shAutoShow").textContent="👁 訳表示 "+(shAutoShow()/1000).toFixed(1)+"秒";
+  const scBtn=$("shAutoScope"); scBtn.textContent=unch?"未✓のみ":"全語"; scBtn.classList.toggle("on", unch);
+  const chBtn=$("shAutoChain"); chBtn.textContent=chain?"次の場面へ連続":"この場面のみ"; chBtn.classList.toggle("on", chain);
+  const st=$("shAutoStatus");
+  if(running){
+    const lab=shAuto.phase==="speak"?"🔊 "+pos+" 音声再生中"
+      :shAuto.phase==="wait"?"⏳ "+pos+" 思い出す…"
+      :shAuto.phase==="show"?"👁 "+pos+" 訳を表示中"
+      :pos+" 次の語へ";
+    st.textContent=lab;
+  } else if(sh.autoDone) st.textContent="✓ 完了";
+  else if(sh.autoPaused) st.textContent="⏸ "+pos+" で停止中";
+  else st.textContent="";
+  const pw=$("shAutoProgWrap"), p=$("shAutoProg");
+  if(running && (shAuto.phase==="wait"||shAuto.phase==="show")){
+    const ak=shAuto.token+":"+sh.i+":"+sh.row+":"+shAuto.phase;
+    pw.classList.toggle("show", shAuto.phase==="show");
+    if(p.dataset.ak!==ak){
+      p.dataset.ak=ak;
+      p.style.animation="none";
+      void p.offsetWidth;
+      p.style.animation=(shAuto.phase==="wait"?"shAutoFill":"shAutoDrain")+" "+shAuto.phaseMs+"ms linear forwards";
+    }
+  } else {
+    pw.classList.remove("show");
+    if(p.dataset.ak){ delete p.dataset.ak; p.style.animation="none"; p.style.transform=""; }
+  }
+}
+function shAutoStop(opts){
+  const wasRunning=!!shAuto;
+  shAutoSeq++;
+  if(shAuto){ clearTimeout(shAuto.timer); shAuto=null; }
+  if(wasRunning){ stopSpeak(); if(!(audio&&audio.playing)) releaseWakeLock(); }
+  if(sh){
+    if(opts&&opts.done){ sh.autoDone=true; sh.autoPaused=false; }
+    else if(opts&&opts.keepPaused&&wasRunning){ sh.autoPaused=true; sh.autoDone=false; }
+    else if(wasRunning||(opts&&opts.clearFlags)){ sh.autoPaused=false; sh.autoDone=false; }
+  }
+  if(wasRunning && !(opts&&opts.noSave)) shSavePos();
+  if(!(opts&&opts.noPaint)) shPaint();
+}
+function shAutoStart(fromBeginning){
+  if(!sh) return;
+  const startRow=(fromBeginning||sh.autoDone)?0:sh.row;
+  hqUnlock();
+  shAutoStop({ noPaint:true, noSave:true, clearFlags:true });
+  let hit=shAutoFindNext(sh.i, startRow, true);
+  if(!hit && !fromBeginning && startRow>0 && !shAutoNextScene()){
+    hit=shAutoFindNext(sh.i, 0, true);
+  }
+  if(!hit){
+    shPaint();
+    toast(shAutoScope()==="unchecked"?"この範囲に未チェックの語はありません":"再生できる単語がありません");
+    return;
+  }
+  const changedScene=hit.i!==sh.i;
+  sh.i=hit.i; sh.row=hit.row;
+  sh.cover=true; sh.shown=false; sh.autoDone=false; sh.autoPaused=false;
+  const token=++shAutoSeq;
+  shAuto={ token, phase:"speak", timer:0, phaseMs:0 };
+  acquireWakeLock();
+  shSavePos();
+  if(!APP.settings.audio) toast("設定で音声がOFFになっています（無音で自動再生します）");
+  if(changedScene) shSceneRender();
+  shAutoStep(token);
+}
+function shAutoToggle(){
+  if(!sh) return;
+  if(shAuto) shAutoStop({ keepPaused:true });
+  else shAutoStart(false);
+}
+function shAutoStep(token){
+  const alive=()=>!!(sh && shAuto && shAuto.token===token && document.body.dataset.view==="sheet" && !document.hidden);
+  if(!alive()) return;
+  const s=shScene_(), w=s.words[sh.row];
+  if(!w){ shAutoStop({ clearFlags:true }); return; }
+  sh.cover=true; sh.shown=false;
+  shAuto.phase="speak"; shAuto.phaseMs=0;
+  shPaint();
+  speakSeq([enItem(w.en)], ()=>{
+    if(!alive()) return;
+    const thinkMs=shAutoThink();
+    shAuto.phase="wait"; shAuto.phaseMs=thinkMs;
+    shAutoPaint();
+    shAuto.timer=setTimeout(()=>{
+      if(!alive()) return;
+      const showMs=shAutoShow();
+      shAuto.phase="show"; shAuto.phaseMs=showMs;
+      sh.shown=true;
+      shPaint();
+      shAuto.timer=setTimeout(()=>{
+        if(!alive()) return;
+        shAuto.phase="gap"; shAuto.phaseMs=0;
+        sh.shown=false;
+        shPaint();
+        const next=shAutoFindNext(sh.i, sh.row, false);
+        if(!next){
+          const doneNum=sh.i+1, doneTitle=s.title, chained=shAutoNextScene();
+          shAutoStop({ done:true });
+          toast(chained?"最後の場面まで自動再生が終わりました":`「${doneNum}. ${doneTitle}」の自動再生が終わりました`);
+          return;
+        }
+        shAuto.timer=setTimeout(()=>{
+          if(!alive()) return;
+          sh.i=next.i; sh.row=next.row; sh.shown=false;
+          if(next.changedScene){ shSavePos(); shSceneRender(); }
+          shAutoStep(token);
+        }, next.changedScene?SH_AUTO_SCENE_GAP:SH_AUTO_GAP);
+      }, showMs);
+    }, thinkMs);
+  });
+}
 
 /* 瞬間モードの裏面に、その語の場面の該当部分を拡大して出す */
 function flSceneCrop(c){ const box=$("flScene"), hit=RecallPractice.sceneHit(fl&&fl.deckId,c.en);
@@ -2263,13 +2469,20 @@ function bind(){
   $("listScenes").addEventListener("click",e=>{ const b=e.target.closest("[data-scene]"); if(b) openScene(b.dataset.scene, "list"); });
   $("sciBody").addEventListener("click",e=>{ const shb=e.target.closest("[data-sheet]"); if(shb){ openSheet(shb.dataset.sheet,"index"); return; } const b=e.target.closest("[data-scene]"); if(b) openScene(b.dataset.scene, "index"); });
   $("shClose").onclick=()=>shClose(); $("shCover").onclick=e=>{ e.currentTarget.blur(); shToggleCover(); }; $("shReset").onclick=e=>{ e.currentTarget.blur(); shReset(); }; $("shNextSet").onclick=e=>{ e.currentTarget.blur(); if(sh) shNextSet(); };
+  $("shAutoToggle").onclick=e=>{ e.currentTarget.blur(); shAutoToggle(); };
+  $("shAutoRestart").onclick=e=>{ e.currentTarget.blur(); shAutoStart(true); };
+  $("shAutoThink").onclick=e=>{ e.currentTarget.blur(); shAutoCycleThink(); };
+  $("shAutoShow").onclick=e=>{ e.currentTarget.blur(); shAutoCycleShow(); };
+  $("shAutoScope").onclick=e=>{ e.currentTarget.blur(); shAutoToggleScope(); };
+  $("shAutoChain").onclick=e=>{ e.currentTarget.blur(); shAutoToggleChain(); };
   $("shRows").addEventListener("click",e=>{ const row=e.target.closest(".sh-row"); if(!row||!sh) return; const r=+row.dataset.r, box=e.target.closest(".sh-box");
-    if(box){ sh.row=r; sh.shown=false; shToggle(r,+box.dataset.k,false); return; }
+    if(box){ if(shAuto){ shToggle(r,+box.dataset.k,false); return; } sh.row=r; sh.shown=false; shToggle(r,+box.dataset.k,false); return; }
+    shAutoStop({ noPaint:true, noSave:true, clearFlags:true });
     if(r===sh.row&&sh.shown){ shReveal(false); return; } sh.row=r; sh.shown=false; shPaint(); shReveal(true); });
-  $("shPins").addEventListener("click",e=>{ const b=e.target.closest(".sc-pin"); if(!b||!sh) return; sh.row=+b.dataset.i; sh.shown=false; shPaint(); shReveal(true); });
+  $("shPins").addEventListener("click",e=>{ const b=e.target.closest(".sc-pin"); if(!b||!sh) return; shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); sh.row=+b.dataset.i; sh.shown=false; shPaint(); shReveal(true); });
   $("shPic").addEventListener("click",e=>{ if(sh&&!e.target.closest(".sc-pin")&&sh.cover) shReveal(!sh.shown); });
   $("shRounds").addEventListener("click",e=>{ const b=e.target.closest(".sh-round"); if(b&&sh) shSetRound(+b.dataset.r); });
-  $("shFields").addEventListener("click",e=>{ const b=e.target.closest(".sh-field"); if(b&&sh&&b.dataset.deck!==sh.deck){ shSavePos(); openSheet(b.dataset.deck,sh.from,{round:sh.round,cover:sh.cover}); } });
+  $("shFields").addEventListener("click",e=>{ const b=e.target.closest(".sh-field"); if(b&&sh&&b.dataset.deck!==sh.deck){ shAutoStop({ noPaint:true, noSave:true, clearFlags:true }); shSavePos(); openSheet(b.dataset.deck,sh.from,{round:sh.round,cover:sh.cover}); } });
   $("shTabs").addEventListener("click",e=>{ const b=e.target.closest(".sh-tab"); if(b&&sh) shGoScene(+b.dataset.i); });
   $("shTitle").onclick=()=>{ if(sh) shMenuOpen(sh.menu==null); };
   $("shMenu").addEventListener("click",e=>{ const b=e.target.closest(".sh-mi"); if(b&&sh) shMenuPick(b.dataset.deck); });
@@ -2381,14 +2594,15 @@ function bind(){
         else if(k==="Escape"||code==="KeyD") shMenuOpen(false);
         return; }
       if(k==="ArrowDown"||k==="ArrowUp"){ e.preventDefault(); shMove(k==="ArrowDown"?1:-1); return; }
-      if(code==="Space"||k===" "||k==="Enter"){ e.preventDefault(); if(!e.repeat) shToggle(sh.row,sh.round,true); return; }
+      if(code==="Space"||k===" "||k==="Enter"){ e.preventDefault(); if(!e.repeat) shToggle(sh.row,sh.round,!shAuto); return; }
       if(e.repeat) return;
       if(k==="ArrowRight"){ e.preventDefault(); shReveal(true); return; }
       if(k==="ArrowLeft"){ e.preventDefault(); shReveal(false); return; }
       if(k==="Escape"){ e.preventDefault(); shClose(); return; }
       if(/^Digit[1-9]$/.test(code)){ e.preventDefault(); shSetRound(+code.slice(5)-1); return; }
       if(code==="KeyS"){ e.preventDefault(); shToggleCover(); return; }
-      if(code==="KeyP"){ e.preventDefault(); speakSeq([enItem(shScene_().words[sh.row].en)]); return; }
+      if(code==="KeyP"){ e.preventDefault(); if(shAuto) shAutoStop({ keepPaused:true }); speakSeq([enItem(shScene_().words[sh.row].en)]); return; }
+      if(code==="KeyA"){ e.preventDefault(); shAutoToggle(); return; }
       if(code==="KeyU"){ e.preventDefault(); shNextOpen(); return; }
       if(code==="KeyN"){ e.preventDefault(); shNextSet(); return; }
       if(code==="KeyD"){ e.preventDefault(); shMenuOpen(true); return; }
